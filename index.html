@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome Ceremony — Interactive 3D Envelope Invitation</title>
+
+  <style>
+    /* ============================================================
+       COLOR PALETTE (Managed automatically from JS config too)
+       ============================================================ */
+    :root {
+      --warm-cream: #F3EBDD;
+      --dusty-rose: #C88F8D;
+      --burgundy: #713C48;
+      --champagne-gold: #C4A36C;
+      --dark-brown: #39302B;
+
+      /* Supporting light/shadow shades derived from palette */
+      --paper-light: #FAF5EC;
+      --paper-mid: #EDE1CE;
+      --rose-light: #D9ACA9;
+      --rose-deep: #B57977;
+      --burgundy-deep: #542B34;
+      --burgundy-light: #8C515E;
+      --gold-soft: rgba(196, 163, 108, 0.35);
+      --gold-bright: #DFC391;
+      --brown-muted: #665850;
+      --shadow-soft: rgba(57, 48, 43, 0.16);
+      --shadow-deep: rgba(57, 48, 43, 0.28);
+
+      /* Classic serif + refined sans stacks (no external frameworks) */
+      --font-serif: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
+      --font-sans: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      font-family: var(--font-sans);
+      color: var(--dark-brown);
+      background-color: var(--warm-cream);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 75% 60% at 50% 35%, #FAF4EA 0%, var(--warm-cream) 55%, #E4D7C3 100%);
+    }
+
+    /* Subtle tactile cotton paper grain over the entire viewport */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    }
+
+    /* Soft atmospheric studio light vignette */
+    .ambient-light {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 22% 16%, rgba(196, 163, 108, 0.14) 0%, transparent 48%),
+        radial-gradient(circle at 80% 82%, rgba(200, 143, 141, 0.16) 0%, transparent 52%),
+        radial-gradient(ellipse 100% 90% at 50% 50%, transparent 55%, rgba(57, 48, 43, 0.08) 100%);
+    }
+
+    /* Shared Page Container */
+    .page {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.65s ease;
+    }
+
+    .page.active {
+      display: flex;
+      opacity: 1;
+    }
+
+    /* ============================================================
+       PAGE 1: WELCOME PAGE (3D ENVELOPE)
+       ============================================================ */
+    #page-welcome {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(28px, 5vh, 52px) 20px clamp(36px, 6vh, 60px);
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .welcome-header {
+      margin-bottom: clamp(28px, 5vh, 48px);
+      max-width: 600px;
+      animation: softFadeIn 1s ease forwards;
+    }
+
+    .welcome-eyebrow {
+      font-size: clamp(0.68rem, 1.3vw, 0.78rem);
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--burgundy);
+      margin-bottom: 10px;
+    }
+
+    .welcome-heading {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      line-height: 1.12;
+      color: var(--dark-brown);
+      letter-spacing: -0.01em;
+    }
+
+    .welcome-heading em {
+      font-style: italic;
+      color: var(--burgundy);
+    }
+
+    .header-ornament {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 14px auto 0;
+      width: 150px;
+    }
+
+    .header-ornament::before,
+    .header-ornament::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--champagne-gold), transparent);
+    }
+
+    .header-ornament span {
+      width: 6px;
+      height: 6px;
+      background: var(--champagne-gold);
+      transform: rotate(45deg);
+    }
+
+    /* 3D Envelope Stage */
+    .envelope-stage {
+      position: relative;
+      width: min(460px, 88vw);
+      aspect-ratio: 460 / 305;
+      perspective: 1600px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    /* Ground shadow that gently breathes with the floating envelope */
+    .envelope-ground-shadow {
+      position: absolute;
+      bottom: -36px;
+      left: 10%;
+      right: 10%;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(57, 48, 43, 0.24) 0%, rgba(57, 48, 43, 0.08) 48%, transparent 76%);
+      filter: blur(6px);
+      animation: shadowFloat 4.4s ease-in-out infinite;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .envelope-stage.opening .envelope-ground-shadow {
+      animation: none;
+      opacity: 0.18;
+      transform: scale(0.92);
+    }
+
+    @keyframes shadowFloat {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(0.9); opacity: 0.58; }
+    }
+
+    /* Interactive Envelope Wrapper */
+    .envelope-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      cursor: pointer;
+      outline: none;
+      border: none;
+      background: none;
+      padding: 0;
+      animation: envelopeFloat 4.4s ease-in-out infinite;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .envelope-wrapper:focus-visible {
+      filter: drop-shadow(0 0 10px rgba(196, 163, 108, 0.7));
+    }
+
+    .envelope-stage.opening .envelope-wrapper {
+      animation: none;
+      transform: translateY(28px) rotateX(4deg);
+      cursor: default;
+    }
+
+    @keyframes envelopeFloat {
+      0%, 100% { transform: translateY(0px) rotateX(2deg); }
+      50% { transform: translateY(-13px) rotateX(0deg); }
+    }
+
+    /* Base Back Panel of Envelope */
+    .env-back {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      background:
+        linear-gradient(155deg, #D5A2A0 0%, var(--dusty-rose) 52%, #BA807E 100%);
+      box-shadow:
+        0 26px 52px var(--shadow-soft),
+        0 10px 20px rgba(57, 48, 43, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+
+    /* Subtle linen/paper texture inside envelope */
+    .env-back::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.04) 0px,
+          rgba(255, 255, 255, 0.04) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      pointer-events: none;
+    }
+
+    /* Decorative Inner Burgundy & Gold Liner visible once flap opens */
+    .env-liner {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(196, 163, 108, 0.22) 0%, transparent 60%),
+        repeating-linear-gradient(
+          -45deg,
+          rgba(196, 163, 108, 0.08) 0px,
+          rgba(196, 163, 108, 0.08) 1px,
+          transparent 1px,
+          transparent 14px
+        ),
+        linear-gradient(180deg, var(--burgundy-deep) 0%, var(--burgundy) 100%);
+      border-radius: 8px;
+      z-index: 1;
+    }
+
+    /* Invitation Card tucked inside the envelope */
+    .env-card {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      top: 7%;
+      bottom: 7%;
+      border-radius: 6px;
+      background:
+        radial-gradient(ellipse 85% 60% at 50% 0%, #FFFFFF 0%, var(--paper-light) 65%, var(--paper-mid) 100%);
+      box-shadow:
+        0 8px 24px rgba(57, 48, 43, 0.22),
+        inset 0 0 0 1px rgba(196, 163, 108, 0.55);
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 22px;
+      text-align: center;
+      transform: translateY(0) scale(0.98);
+      transition:
+        transform 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.9s ease;
+    }
+
+    .env-card-border {
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(196, 163, 108, 0.65);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+
+    .env-card-kicker {
+      font-size: clamp(0.56rem, 1.3vw, 0.66rem);
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--burgundy);
+      margin-bottom: 6px;
+    }
+
+    .env-card-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1.2rem, 3.3vw, 1.75rem);
+      font-weight: 400;
+      color: var(--dark-brown);
+      line-height: 1.15;
+    }
+
+    .env-card-line {
+      width: 58px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--champagne-gold), transparent);
+      margin: 10px auto 8px;
+    }
+
+    .env-card-date {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(0.75rem, 1.8vw, 0.92rem);
+      color: var(--brown-muted);
+    }
+
+    .envelope-stage.card-rise .env-card {
+      transform: translateY(-54%) scale(1.03);
+      box-shadow:
+        0 24px 48px rgba(57, 48, 43, 0.26),
+        inset 0 0 0 1px rgba(196, 163, 108, 0.72);
+    }
+
+    .envelope-stage.card-expand .env-card {
+      transform: translateY(-18%) scale(1.95);
+      opacity: 0;
+      transition: transform 0.85s cubic-bezier(0.55, 0.04, 0.25, 1), opacity 0.65s ease 0.2s;
+    }
+
+    /* Front Dimensional Pocket Folds (Left, Right, Bottom triangles) */
+    .env-pocket {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .fold-left,
+    .fold-right,
+    .fold-bottom {
+      position: absolute;
+      inset: 0;
+    }
+
+    .fold-left {
+      clip-path: polygon(0 0, 52% 52%, 0 100%);
+      background: linear-gradient(120deg, #E2B8B5 0%, #CD9593 65%, #BE8381 100%);
+    }
+
+    .fold-right {
+      clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+      background: linear-gradient(240deg, #DBAFA9 0%, #C78E8C 65%, #B67B79 100%);
+    }
+
+    .fold-bottom {
+      clip-path: polygon(0 100%, 50% 45%, 100% 100%);
+      background: linear-gradient(180deg, #C88F8D 0%, #D9AAA7 32%, #E5BCB9 100%);
+      filter: drop-shadow(0 -6px 10px rgba(57, 48, 43, 0.14));
+    }
+
+    /* Subtle gold edge trim along the bottom fold crease */
+    .fold-trim-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Realistic 3D Top Flap */
+    .env-flap-wrap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 58%;
+      transform-origin: top center;
+      transform-style: preserve-3d;
+      transform: rotateX(0deg);
+      transition: transform 0.95s cubic-bezier(0.36, 0.08, 0.24, 1);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .envelope-stage.flap-open .env-flap-wrap {
+      transform: rotateX(-178deg);
+      z-index: 1;
+    }
+
+    .flap-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    .flap-front {
+      background:
+        linear-gradient(180deg, #E3B9B6 0%, var(--dusty-rose) 62%, #B87D7B 100%);
+      filter: drop-shadow(0 8px 14px rgba(57, 48, 43, 0.22));
+    }
+
+    /* Inner gold border sheen on front flap */
+    .flap-front::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 45%, rgba(57, 48, 43, 0.14) 100%);
+    }
+
+    .flap-back {
+      transform: rotateX(180deg);
+      background:
+        repeating-linear-gradient(
+          45deg,
+          rgba(196, 163, 108, 0.09) 0px,
+          rgba(196, 163, 108, 0.09) 1px,
+          transparent 1px,
+          transparent 12px
+        ),
+        linear-gradient(0deg, var(--burgundy) 0%, var(--burgundy-deep) 100%);
+    }
+
+    /* ---------- Interactive Wax Seal with Split Animation ---------- */
+    .wax-seal {
+      position: absolute;
+      left: 50%;
+      top: 54%;
+      width: clamp(68px, 14vw, 88px);
+      height: clamp(68px, 14vw, 88px);
+      transform: translate(-50%, -50%);
+      z-index: 8;
+      pointer-events: none;
+      filter: drop-shadow(0 8px 14px rgba(57, 48, 43, 0.34));
+    }
+
+    .seal-half {
+      position: absolute;
+      inset: 0;
+      transition:
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.58s ease 0.16s;
+      will-change: transform, opacity;
+    }
+
+    .seal-left {
+      clip-path: polygon(0 0, 52% 0, 48% 35%, 54% 66%, 49% 100%, 0 100%);
+    }
+
+    .seal-right {
+      clip-path: polygon(52% 0, 100% 0, 100% 100%, 49% 100%, 54% 66%, 48% 35%);
+    }
+
+    /* Subtle moving light reflection across the wax seal */
+    .seal-shimmer {
+      position: absolute;
+      inset: 8%;
+      border-radius: 50%;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 9;
+      transition: opacity 0.25s ease;
+    }
+
+    .seal-shimmer::before {
+      content: '';
+      position: absolute;
+      top: -20%;
+      left: -80%;
+      width: 48%;
+      height: 140%;
+      background: linear-gradient(
+        105deg,
+        transparent 0%,
+        rgba(255, 244, 219, 0.42) 50%,
+        transparent 100%
+      );
+      transform: rotate(18deg);
+      animation: waxShimmer 4.2s ease-in-out infinite;
+    }
+
+    @keyframes waxShimmer {
+      0%, 52% { left: -90%; opacity: 0; }
+      62% { opacity: 0.9; }
+      82% { left: 135%; opacity: 0; }
+      100% { left: 135%; opacity: 0; }
+    }
+
+    /* Wax seal separates into two halves on click */
+    .envelope-stage.seal-broken .seal-left {
+      transform: translate(-26px, -8px) rotate(-22deg);
+      opacity: 0;
+    }
+
+    .envelope-stage.seal-broken .seal-right {
+      transform: translate(26px, 6px) rotate(24deg);
+      opacity: 0;
+    }
+
+    .envelope-stage.seal-broken .seal-shimmer {
+      opacity: 0;
+    }
+
+    /* Subtle Instruction Below Envelope */
+    .open-instruction {
+      margin-top: clamp(38px, 6vh, 56px);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: opacity 0.4s ease, transform 0.3s ease;
+      background: none;
+      border: none;
+      color: var(--burgundy);
+      font-family: var(--font-sans);
+    }
+
+    .open-instruction:hover {
+      transform: translateY(-2px);
+    }
+
+    .open-instruction .inst-label {
+      font-size: clamp(0.76rem, 1.4vw, 0.86rem);
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--burgundy);
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(196, 163, 108, 0.65);
+    }
+
+    .open-instruction .inst-sub {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 0.86rem;
+      color: var(--brown-muted);
+    }
+
+    .envelope-stage.opening ~ .open-instruction {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Paper Particle Burst Layer */
+    .particles-burst {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+
+    .paper-flake {
+      position: fixed;
+      width: var(--w, 7px);
+      height: var(--h, 5px);
+      background: var(--c, #C4A36C);
+      border-radius: 1px;
+      opacity: 0;
+      will-change: transform, opacity;
+      animation: flakeBurst var(--dur, 1.4s) cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+    }
+
+    @keyframes flakeBurst {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(0deg) scale(0.4);
+        opacity: 0;
+      }
+      14% {
+        opacity: 0.95;
+      }
+      100% {
+        transform: translate3d(var(--tx, 60px), var(--ty, -120px), 0) rotate(var(--rot, 240deg)) scale(1);
+        opacity: 0;
+      }
+    }
+
+    /* Soft Cream Veil Transition between Pages */
+    .page-veil {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #FAF4EA 0%, var(--warm-cream) 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 50;
+      transition: opacity 0.55s ease;
+    }
+
+    .page-veil.active {
+      opacity: 1;
+    }
+
+    @keyframes softFadeIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       PAGE 2: INVITATION DETAILS PAGE (STATIONERY CARD)
+       ============================================================ */
+    #page-details {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(28px, 5vh, 56px) clamp(14px, 3.5vw, 28px) clamp(40px, 6vh, 64px);
+    }
+
+    .stationery-wrap {
+      width: 100%;
+      max-width: 660px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Physical Stationery Card */
+    .stationery-card {
+      position: relative;
+      width: 100%;
+      background:
+        radial-gradient(ellipse 85% 45% at 50% 0%, #FFFFFF 0%, var(--paper-light) 58%, var(--paper-mid) 100%);
+      border-radius: 6px;
+      padding: clamp(14px, 2.8vw, 22px);
+      box-shadow:
+        0 34px 72px rgba(57, 48, 43, 0.16),
+        0 10px 24px rgba(57, 48, 43, 0.08),
+        0 1px 0 rgba(255, 255, 255, 0.9) inset;
+      border: 1px solid rgba(196, 163, 108, 0.42);
+      transform: translateY(22px) scale(0.97);
+      opacity: 0;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.8s ease;
+    }
+
+    #page-details.revealed .stationery-card {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    /* Subtle stacked secondary card peeking behind right/bottom */
+    .stationery-card::before {
+      content: '';
+      position: absolute;
+      inset: 6px -6px -8px 8px;
+      background: linear-gradient(135deg, #EADFD0 0%, #E0C7C5 100%);
+      border-radius: 6px;
+      z-index: -1;
+      opacity: 0.65;
+      border: 1px solid rgba(196, 163, 108, 0.25);
+    }
+
+    /* Inner Double Ornamental Frame */
+    .stationery-inner {
+      position: relative;
+      border: 1px solid rgba(196, 163, 108, 0.72);
+      padding: clamp(32px, 5.5vw, 56px) clamp(22px, 5vw, 54px);
+      text-align: center;
+      background:
+        radial-gradient(ellipse 70% 35% at 50% 100%, rgba(200, 143, 141, 0.10) 0%, transparent 72%);
+    }
+
+    .stationery-inner::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border: 1px solid rgba(113, 60, 72, 0.20);
+      pointer-events: none;
+    }
+
+    /* Fine Corner Flourishes */
+    .orn-corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: var(--champagne-gold);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .orn-tl { top: 12px; left: 12px; border-width: 1.5px 0 0 1.5px; }
+    .orn-tr { top: 12px; right: 12px; border-width: 1.5px 1.5px 0 0; }
+    .orn-bl { bottom: 12px; left: 12px; border-width: 0 0 1.5px 1.5px; }
+    .orn-br { bottom: 12px; right: 12px; border-width: 0 1.5px 1.5px 0; }
+
+    /* Top Crest Emblem */
+    .stationery-crest {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid rgba(196, 163, 108, 0.72);
+      background: rgba(113, 60, 72, 0.05);
+      color: var(--burgundy);
+    }
+
+    .card-university {
+      font-family: var(--font-sans);
+      font-size: clamp(0.72rem, 1.45vw, 0.82rem);
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--dark-brown);
+      line-height: 1.55;
+    }
+
+    .card-faculty {
+      font-family: var(--font-sans);
+      font-size: clamp(0.7rem, 1.35vw, 0.8rem);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--burgundy);
+      margin-top: 3px;
+    }
+
+    .orn-rule {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 22px auto 18px;
+      width: min(210px, 65%);
+    }
+
+    .orn-rule::before,
+    .orn-rule::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--champagne-gold), transparent);
+    }
+
+    .orn-rule span {
+      width: 6px;
+      height: 6px;
+      background: var(--champagne-gold);
+      transform: rotate(45deg);
+    }
+
+    .invite-lead {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(0.92rem, 1.7vw, 1.04rem);
+      color: var(--brown-muted);
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .card-event {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(2.15rem, 5.4vw, 3.2rem);
+      line-height: 1.08;
+      color: var(--burgundy);
+      letter-spacing: -0.01em;
+    }
+
+    .card-batch {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 6px 20px;
+      border-top: 1px solid rgba(196, 163, 108, 0.65);
+      border-bottom: 1px solid rgba(196, 163, 108, 0.65);
+      font-family: var(--font-serif);
+      font-size: clamp(0.96rem, 1.85vw, 1.12rem);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--dark-brown);
+    }
+
+    /* STRONG FOCAL POINT: Date Banner */
+    .date-focal-box {
+      position: relative;
+      margin: clamp(26px, 4.5vh, 36px) auto clamp(20px, 3.6vh, 28px);
+      padding: clamp(20px, 3.5vw, 28px) clamp(16px, 3vw, 28px);
+      max-width: 470px;
+      border-top: 1.5px solid var(--champagne-gold);
+      border-bottom: 1.5px solid var(--champagne-gold);
+      background: linear-gradient(90deg, transparent 0%, rgba(196, 163, 108, 0.08) 50%, transparent 100%);
+    }
+
+    .date-focal-label {
+      font-family: var(--font-sans);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--burgundy);
+      margin-bottom: 8px;
+    }
+
+    .date-focal-value {
+      font-family: var(--font-serif);
+      font-size: clamp(1.38rem, 3.2vw, 1.92rem);
+      font-weight: 600;
+      line-height: 1.28;
+      color: var(--dark-brown);
+      letter-spacing: 0.01em;
+    }
+
+    /* Secondary Time & Venue Details */
+    .meta-details {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      max-width: 460px;
+      margin: 0 auto 28px;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .meta-label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: var(--dusty-rose);
+    }
+
+    .meta-value {
+      font-family: var(--font-serif);
+      font-size: clamp(1.02rem, 2.05vw, 1.2rem);
+      color: var(--dark-brown);
+      line-height: 1.4;
+    }
+
+    .meta-divider {
+      width: 44px;
+      height: 1px;
+      background: rgba(196, 163, 108, 0.55);
+      margin: 0 auto;
+    }
+
+    /* Organizer Footer */
+    .stationery-footer {
+      padding-top: 20px;
+      border-top: 1px solid rgba(113, 60, 72, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .org-label {
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--brown-muted);
+    }
+
+    .org-value {
+      font-family: var(--font-serif);
+      font-size: clamp(0.88rem, 1.65vw, 0.98rem);
+      color: var(--dark-brown);
+      line-height: 1.5;
+      max-width: 430px;
+    }
+
+    /* Small Embossed Footer Seal */
+    .mini-wax-seal {
+      margin-top: 14px;
+      width: 44px;
+      height: 44px;
+      filter: drop-shadow(0 4px 8px rgba(57, 48, 43, 0.22));
+    }
+
+    /* Staggered reveal inside stationery card */
+    .stagger {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #page-details.revealed .stagger {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #page-details.revealed .d1 { transition-delay: 0.18s; }
+    #page-details.revealed .d2 { transition-delay: 0.30s; }
+    #page-details.revealed .d3 { transition-delay: 0.42s; }
+    #page-details.revealed .d4 { transition-delay: 0.54s; }
+    #page-details.revealed .d5 { transition-delay: 0.66s; }
+
+    /* Small "Back to Welcome" Control */
+    .btn-back-welcome {
+      margin-top: 26px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(113, 60, 72, 0.28);
+      background: rgba(250, 245, 236, 0.85);
+      color: var(--burgundy);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(57, 48, 43, 0.08);
+      transition: transform 0.24s ease, background 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-back-welcome:hover {
+      background: #FFFFFF;
+      border-color: var(--burgundy);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(57, 48, 43, 0.14);
+    }
+
+    .btn-back-welcome:active {
+      transform: translateY(0);
+    }
+
+    /* Responsive Adjustments */
+    @media (max-width: 520px) {
+      .stationery-card {
+        padding: 10px;
+      }
+      .stationery-card::before {
+        display: none;
+      }
+      .stationery-inner {
+        padding: 28px 18px 30px;
+      }
+      .orn-corner {
+        width: 18px;
+        height: 18px;
+      }
+      .envelope-ground-shadow {
+        bottom: -24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .envelope-wrapper,
+      .envelope-ground-shadow,
+      .seal-shimmer::before {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Paper Grain & Soft Ambient Lighting -->
+  <div class="paper-grain" aria-hidden="true"></div>
+  <div class="ambient-light" aria-hidden="true"></div>
+
+  <!-- Paper Particle Burst Container -->
+  <div class="particles-burst" id="particles-burst" aria-hidden="true"></div>
+
+  <!-- Soft Cream Veil for Smooth Page Switch -->
+  <div class="page-veil" id="page-veil" aria-hidden="true"></div>
+
+  <!-- Shared Wax Seal SVG Definition -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden;" aria-hidden="true">
+    <defs>
+      <radialGradient id="waxBodyGrad" cx="38%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#9A5665" />
+        <stop offset="48%" stop-color="#713C48" />
+        <stop offset="100%" stop-color="#4A242D" />
+      </radialGradient>
+
+      <linearGradient id="goldRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#E7CFA0" />
+        <stop offset="50%" stop-color="#C4A36C" />
+        <stop offset="100%" stop-color="#9C7A45" />
+      </linearGradient>
+
+      <g id="wax-seal-artwork">
+        <!-- Organic hand-poured wax silhouette -->
+        <path
+          d="M50,4 C62,3 71,8 78,13 C86,19 94,28 95,41 C96,52 94,64 87,74 C80,84 71,92 59,95 C47,98 34,94 24,88 C13,81 5,70 4,57 C3,44 7,31 15,21 C23,11 36,5 50,4 Z"
+          fill="url(#waxBodyGrad)"
+        />
+        <!-- Outer raised wax rim -->
+        <circle cx="50" cy="50" r="36" fill="none" stroke="rgba(255,235,220,0.18)" stroke-width="2" />
+        <circle cx="50" cy="50" r="33" fill="none" stroke="url(#goldRingGrad)" stroke-width="2" />
+        <circle cx="50" cy="50" r="28" fill="none" stroke="rgba(231,207,160,0.55)" stroke-width="0.9" stroke-dasharray="2.5 2.5" />
+        <!-- Inner recessed wax face -->
+        <circle cx="50" cy="50" r="26" fill="#63323D" opacity="0.55" />
+        <!-- Embossed serif monogram initial -->
+        <text
+          id="seal-monogram-text"
+          x="50"
+          y="59"
+          text-anchor="middle"
+          font-family="Palatino Linotype, Book Antiqua, Georgia, serif"
+          font-size="28"
+          font-weight="600"
+          fill="url(#goldRingGrad)"
+        >R</text>
+      </g>
+    </defs>
+  </svg>
+
+  <!-- ============================================================
+       PAGE 1: WELCOME PAGE (INTERACTIVE 3D ENVELOPE)
+       ============================================================ -->
+  <main id="page-welcome" class="page active" aria-label="Welcome Page">
+    <header class="welcome-header">
+      <p class="welcome-eyebrow" id="welcome-eyebrow"></p>
+      <h1 class="welcome-heading" id="welcome-heading"></h1>
+      <div class="header-ornament" aria-hidden="true"><span></span></div>
+    </header>
+
+    <div class="envelope-stage" id="envelope-stage">
+      <!-- Floating Ground Shadow -->
+      <div class="envelope-ground-shadow" aria-hidden="true"></div>
+
+      <!-- Clickable 3D Envelope -->
+      <button
+        type="button"
+        class="envelope-wrapper"
+        id="envelope-trigger"
+        aria-label="Open Your Invitation"
+      >
+        <!-- Envelope Back & Decorative Inner Liner -->
+        <div class="env-back">
+          <div class="env-liner"></div>
+        </div>
+
+        <!-- Physical Stationery Card Inside the Envelope -->
+        <div class="env-card" id="env-card">
+          <div class="env-card-border"></div>
+          <span class="env-card-kicker" id="preview-kicker"></span>
+          <span class="env-card-title" id="preview-title"></span>
+          <span class="env-card-line"></span>
+          <span class="env-card-date" id="preview-date"></span>
+        </div>
+
+        <!-- Front Pocket Triangular Folds -->
+        <div class="env-pocket">
+          <div class="fold-left"></div>
+          <div class="fold-right"></div>
+          <div class="fold-bottom"></div>
+        </div>
+
+        <!-- Delicate Champagne Gold Crease Trim -->
+        <svg class="fold-trim-svg" viewBox="0 0 460 305" preserveAspectRatio="none" aria-hidden="true">
+          <polyline
+            points="0,305 230,137 460,305"
+            fill="none"
+            stroke="rgba(196, 163, 108, 0.52)"
+            stroke-width="1.2"
+          />
+        </svg>
+
+        <!-- Realistic 3D Top Flap -->
+        <div class="env-flap-wrap">
+          <div class="flap-face flap-front"></div>
+          <div class="flap-face flap-back"></div>
+        </div>
+
+        <!-- Burgundy Wax Seal (splits in two halves on click) -->
+        <div class="wax-seal" aria-hidden="true">
+          <svg class="seal-half seal-left" viewBox="0 0 100 100">
+            <use href="#wax-seal-artwork" />
+          </svg>
+          <svg class="seal-half seal-right" viewBox="0 0 100 100">
+            <use href="#wax-seal-artwork" />
+          </svg>
+          <div class="seal-shimmer"></div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Instruction Control Below Envelope -->
+    <button type="button" class="open-instruction" id="instruction-trigger">
+      <span class="inst-label" id="instruction-text"></span>
+      <span class="inst-sub" id="instruction-sub"></span>
+    </button>
+  </main>
+
+  <!-- ============================================================
+       PAGE 2: INVITATION DETAILS PAGE (STATIONERY CARD)
+       ============================================================ -->
+  <main id="page-details" class="page" aria-label="Invitation Details Page">
+    <div class="stationery-wrap">
+      <article class="stationery-card">
+        <div class="stationery-inner">
+          <!-- Ornamental Gold Corners -->
+          <span class="orn-corner orn-tl" aria-hidden="true"></span>
+          <span class="orn-corner orn-tr" aria-hidden="true"></span>
+          <span class="orn-corner orn-bl" aria-hidden="true"></span>
+          <span class="orn-corner orn-br" aria-hidden="true"></span>
+
+          <!-- Minimal Academic Crest -->
+          <div class="stationery-crest stagger d1" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10L12 5 2 10l10 5 10-5z" />
+              <path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" />
+              <path d="M22 10v6" />
+            </svg>
+          </div>
+
+          <p class="card-university stagger d1" id="detail-university"></p>
+          <p class="card-faculty stagger d1" id="detail-faculty"></p>
+
+          <div class="orn-rule stagger d2" aria-hidden="true"><span></span></div>
+
+          <p class="invite-lead stagger d2" id="detail-lead"></p>
+          <h2 class="card-event stagger d2" id="detail-event"></h2>
+          <div class="card-batch stagger d2" id="detail-batch"></div>
+
+          <!-- Strong Focal Point for the Event Date -->
+          <section class="date-focal-box stagger d3" aria-label="Event Date">
+            <p class="date-focal-label">Date</p>
+            <p class="date-focal-value" id="detail-date"></p>
+          </section>
+
+          <!-- Time & Venue -->
+          <div class="meta-details stagger d4">
+            <div class="meta-item">
+              <span class="meta-label">Time</span>
+              <span class="meta-value" id="detail-time"></span>
+            </div>
+
+            <div class="meta-divider" aria-hidden="true"></div>
+
+            <div class="meta-item">
+              <span class="meta-label">Venue</span>
+              <span class="meta-value" id="detail-venue"></span>
+            </div>
+          </div>
+
+          <!-- Organizer Footer -->
+          <footer class="stationery-footer stagger d5">
+            <span class="org-label">Organized By</span>
+            <p class="org-value" id="detail-organizer"></p>
+            <svg class="mini-wax-seal" viewBox="0 0 100 100" aria-hidden="true">
+              <use href="#wax-seal-artwork" />
+            </svg>
+          </footer>
+        </div>
+      </article>
+
+      <!-- Small Back to Welcome Control -->
+      <button type="button" class="btn-back-welcome" id="btn-back-welcome">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        <span id="back-button-text"></span>
+      </button>
+    </div>
+  </main>
+
+  <script>
+    /* ============================================================
+       EDITABLE INVITATION CONFIGURATION
+       Change any text inside the quotation marks below to update
+       the invitation website. No coding experience needed.
+       ============================================================ */
+    const INVITATION_CONFIG = {
+      // Text shown in the browser tab
+      pageTitle: 'Welcome Ceremony — Rajarata University of Sri Lanka',
+
+      // Short welcome heading on the envelope page
+      welcomeEyebrow: 'Rajarata University of Sri Lanka',
+      welcomeHeading: 'You Are Cordially Invited',
+
+      // Small instruction below the envelope
+      openInstruction: 'Open Your Invitation',
+      openSubText: 'Tap the wax seal or envelope',
+
+      // Single letter embossed on the burgundy wax seal
+      sealMonogram: 'R',
+
+      // Short invitation line above the event title on the details card
+      invitationLeadText: 'We warmly invite you to join us for the',
+
+      // Text on the return button on the details page
+      backButtonText: 'Back to Welcome',
+
+      // Exact official event details
+      university: 'Rajarata University of Sri Lanka',
+      faculty: 'Faculty of Management Studies',
+      batch: '2025/2026 Batch',
+      event: 'Welcome Ceremony',
+      date: 'Tuesday, 29th of December 2026',
+      time: '8.30 a.m.',
+      venue: 'Main Students’ Centre, Students’ Union',
+      organizer: 'Faculty of Management Studies, Rajarata University of Sri Lanka'
+    };
+
+    /* ============================================================
+       APPLICATION LOGIC (No edits needed below this line)
+       ============================================================ */
+    (function () {
+      'use strict';
+
+      // Populate all editable values from INVITATION_CONFIG
+      document.title = INVITATION_CONFIG.pageTitle;
+      document.getElementById('welcome-eyebrow').textContent = INVITATION_CONFIG.welcomeEyebrow;
+
+      // Style final word in italic burgundy for a classic stationery look
+      const headingEl = document.getElementById('welcome-heading');
+      const words = INVITATION_CONFIG.welcomeHeading.trim().split(' ');
+      if (words.length > 1) {
+        const lastWord = words.pop();
+        headingEl.textContent = words.join(' ') + ' ';
+        const em = document.createElement('em');
+        em.textContent = lastWord;
+        headingEl.appendChild(em);
+      } else {
+        headingEl.textContent = INVITATION_CONFIG.welcomeHeading;
+      }
+
+      document.getElementById('instruction-text').textContent = INVITATION_CONFIG.openInstruction;
+      document.getElementById('instruction-sub').textContent = INVITATION_CONFIG.openSubText;
+      document.getElementById('seal-monogram-text').textContent = INVITATION_CONFIG.sealMonogram;
+
+      // Card preview visible as it slides out of the envelope
+      document.getElementById('preview-kicker').textContent = INVITATION_CONFIG.batch;
+      document.getElementById('preview-title').textContent = INVITATION_CONFIG.event;
+      document.getElementById('preview-date').textContent = INVITATION_CONFIG.date;
+
+      // Full details stationery card
+      document.getElementById('detail-university').textContent = INVITATION_CONFIG.university;
+      document.getElementById('detail-faculty').textContent = INVITATION_CONFIG.faculty;
+      document.getElementById('detail-lead').textContent = INVITATION_CONFIG.invitationLeadText;
+      document.getElementById('detail-event').textContent = INVITATION_CONFIG.event;
+      document.getElementById('detail-batch').textContent = INVITATION_CONFIG.batch;
+      document.getElementById('detail-date').textContent = INVITATION_CONFIG.date;
+      document.getElementById('detail-time').textContent = INVITATION_CONFIG.time;
+      document.getElementById('detail-venue').textContent = INVITATION_CONFIG.venue;
+      document.getElementById('detail-organizer').textContent = INVITATION_CONFIG.organizer;
+      document.getElementById('back-button-text').textContent = INVITATION_CONFIG.backButtonText;
+
+      // DOM elements
+      const pageWelcome = document.getElementById('page-welcome');
+      const pageDetails = document.getElementById('page-details');
+      const envelopeStage = document.getElementById('envelope-stage');
+      const envelopeTrigger = document.getElementById('envelope-trigger');
+      const instructionTrigger = document.getElementById('instruction-trigger');
+      const btnBackWelcome = document.getElementById('btn-back-welcome');
+      const particlesBurst = document.getElementById('particles-burst');
+      const pageVeil = document.getElementById('page-veil');
+
+      let isAnimating = false;
+      let timers = [];
+
+      function schedule(fn, delay) {
+        const id = setTimeout(fn, delay);
+        timers.push(id);
+      }
+
+      function clearScheduled() {
+        timers.forEach((id) => clearTimeout(id));
+        timers = [];
+      }
+
+      // Generate tiny paper & gold particles bursting from the wax seal
+      function emitPaperParticles() {
+        const sealRect = envelopeStage.getBoundingClientRect();
+        const originX = sealRect.left + sealRect.width / 2;
+        const originY = sealRect.top + sealRect.height * 0.54;
+        const colors = ['#F3EBDD', '#C4A36C', '#E7CFA0', '#C88F8D', '#FAF5EC', '#713C48'];
+        const count = window.innerWidth < 520 ? 22 : 34;
+
+        particlesBurst.innerHTML = '';
+
+        for (let i = 0; i < count; i++) {
+          const flake = document.createElement('span');
+          flake.className = 'paper-flake';
+
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const distance = 65 + Math.random() * 145;
+          const tx = Math.cos(angle) * distance;
+          const ty = Math.sin(angle) * distance - (30 + Math.random() * 55);
+          const rot = (Math.random() - 0.5) * 520;
+          const w = 4 + Math.random() * 6;
+          const h = 3 + Math.random() * 5;
+          const dur = 1.0 + Math.random() * 0.85;
+          const color = colors[i % colors.length];
+
+          flake.style.left = originX + 'px';
+          flake.style.top = originY + 'px';
+          flake.style.setProperty('--tx', tx.toFixed(1) + 'px');
+          flake.style.setProperty('--ty', ty.toFixed(1) + 'px');
+          flake.style.setProperty('--rot', rot.toFixed(0) + 'deg');
+          flake.style.setProperty('--w', w.toFixed(1) + 'px');
+          flake.style.setProperty('--h', h.toFixed(1) + 'px');
+          flake.style.setProperty('--dur', dur.toFixed(2) + 's');
+          flake.style.setProperty('--c', color);
+
+          particlesBurst.appendChild(flake);
+        }
+
+        schedule(() => {
+          particlesBurst.innerHTML = '';
+        }, 2100);
+      }
+
+      // Full opening sequence: seal breaks -> flap opens -> card rises -> expands to Details Page
+      function openInvitation() {
+        if (isAnimating) return;
+        isAnimating = true;
+        clearScheduled();
+
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReduced) {
+          pageWelcome.classList.remove('active');
+          pageDetails.classList.add('active', 'revealed');
+          isAnimating = false;
+          return;
+        }
+
+        // Step 1: Separate wax seal & burst paper particles
+        envelopeStage.classList.add('opening', 'seal-broken');
+        emitPaperParticles();
+
+        // Step 2: Open envelope flap in 3D
+        schedule(() => {
+          envelopeStage.classList.add('flap-open');
+        }, 320);
+
+        // Step 3: Slide invitation card upward from inside
+        schedule(() => {
+          envelopeStage.classList.add('card-rise');
+        }, 880);
+
+        // Step 4: Expand card gracefully into the full Details Page
+        schedule(() => {
+          envelopeStage.classList.add('card-expand');
+          pageVeil.classList.add('active');
+        }, 1620);
+
+        // Step 5: Switch pages smoothly and reveal stationery card
+        schedule(() => {
+          pageWelcome.classList.remove('active');
+          pageDetails.classList.add('active');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          void pageDetails.offsetWidth;
+          pageVeil.classList.remove('active');
+          pageDetails.classList.add('revealed');
+          isAnimating = false;
+        }, 2180);
+      }
+
+      // Return to Welcome Page and reset envelope cleanly
+      function backToWelcome() {
+        if (isAnimating) return;
+        isAnimating = true;
+        clearScheduled();
+
+        pageVeil.classList.add('active');
+
+        schedule(() => {
+          pageDetails.classList.remove('revealed', 'active');
+          envelopeStage.classList.remove('opening', 'seal-broken', 'flap-open', 'card-rise', 'card-expand');
+          particlesBurst.innerHTML = '';
+          pageWelcome.classList.add('active');
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          void pageWelcome.offsetWidth;
+          pageVeil.classList.remove('active');
+          isAnimating = false;
+        }, 520);
+      }
+
+      envelopeTrigger.addEventListener('click', openInvitation);
+      instructionTrigger.addEventListener('click', openInvitation);
+      btnBackWelcome.addEventListener('click', backToWelcome);
+    })();
+  </script>
+</body>
+</html>
